@@ -15,6 +15,6 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://dszae.github.io/After_effects_downgrade/sitemap.xml
+Sitemap: https://dszae.is-a.dev/After_effects_downgrade/sitemap.xml
 
 

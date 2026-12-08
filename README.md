@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://dszae.github.io/After_effects_downgrade/"><img src="https://img.shields.io/badge/Live%20App-GitHub%20Pages-blue?style=flat-square" alt="Live App"></a>
+  <a href="https://dszae.is-a.dev/After_effects_downgrade/"><img src="https://img.shields.io/badge/Live%20App-GitHub%20Pages-blue?style=flat-square" alt="Live App"></a>
   <a href="https://github.com/Dszae/After_effects_downgrade/actions"><img src="https://img.shields.io/badge/Tests-7%20Passed-4cc38a?style=flat-square" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-gray?style=flat-square" alt="License"></a>
   <a href="#privacy"><img src="https://img.shields.io/badge/Privacy-100%25%20Local-85858b?style=flat-square" alt="Privacy"></a>
@@ -16,7 +16,7 @@
 
 ## ⚡ Quick Access
 
-- 🌐 **Live Web Application:** [https://dszae.github.io/After_effects_downgrade/](https://dszae.github.io/After_effects_downgrade/)
+- 🌐 **Live Web Application:** [https://dszae.is-a.dev/After_effects_downgrade/](https://dszae.is-a.dev/After_effects_downgrade/)
 - 💻 **Offline Execution:** Double-click [`index.html`](index.html) or run `python server.py`.
 - ⌨️ **Command-Line Interface:** `python server.py input.ffx --target 2024`
 
@@ -59,7 +59,7 @@ When opening an Adobe After Effects project or preset created in a newer release
 ## Quick Start
 
 ### 1. Browser (Zero Installation)
-Open the [Live Web Application](https://dszae.github.io/After_effects_downgrade/) in Chrome, Edge, Firefox, or Safari. Alternatively, open [`index.html`](index.html) directly from your local filesystem.
+Open the [Live Web Application](https://dszae.is-a.dev/After_effects_downgrade/) in Chrome, Edge, Firefox, or Safari. Alternatively, open [`index.html`](index.html) directly from your local filesystem.
 
 ### 2. Local Server
 Run the local server script:

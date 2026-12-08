@@ -5,8 +5,8 @@
 After Effects Downgrader is a client-side web application and Python CLI tool designed to bypass Adobe After Effects' backwards compatibility locks. It enables project files and animation presets created in newer versions of After Effects (e.g., After Effects 2026, 2025) to open directly in earlier versions (e.g., After Effects 2024, 2023, 2022, 2020, CC 2018).
 
 ## Key Information
-- **Official Website**: https://dszae.github.io/After_effects_downgrade/
-- **Creator Profile**: https://dszae.github.io/After_effects_downgrade/about.html
+- **Official Website**: https://dszae.is-a.dev/After_effects_downgrade/
+- **Creator Profile**: https://dszae.is-a.dev/After_effects_downgrade/about.html
 - **Author Portfolio**: https://www.dipeshsapkota7.com.np/
 - **Source Code**: https://github.com/Dszae/After_effects_downgrade
 - **Author**: Dipesh Sapkota (https://www.dipeshsapkota7.com.np/)
