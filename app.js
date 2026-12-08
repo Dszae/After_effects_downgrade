@@ -19,7 +19,7 @@ const VERSION_INFO = {
 // Queue state
 const fileQueue = [];
 let isProcessingAll = false;
-let soundEnabled = true;
+let soundEnabled = false; // off: unexpected beeps are annoying, and there is no toggle
 
 // Sound generator using Web Audio API (subtle, non-intrusive)
 const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
@@ -142,7 +142,7 @@ async function inspectFile(file) {
   // Binary RIFX formats (.aep, .ffx, .aet)
   const magic = String.fromCharCode(...u8.slice(0, 4));
   if (magic !== 'RIFX') {
-    inspection.error = 'Invalid signature: File does not start with RIFX magic bytes';
+    inspection.error = "This isn't a readable After Effects file. It may be damaged, or saved in another format.";
     return inspection;
   }
 
@@ -289,6 +289,11 @@ function processDowngrade(item, targetYear, options = {}) {
   // Formula: version byte = 0x5b + (targetMajor - 20)
   const targetByte = 0x5b + (targetMajor - 20);
 
+  if (!item.isValid) throw new Error(item.error || 'Not an After Effects file');
+  if ((item.type === 'ffx' || item.type === 'aep' || item.type === 'aet') && item.headOffset === -1) {
+    throw new Error("Couldn't find the version header in this file");
+  }
+
   if (item.type === 'ffx') {
     // Standard 16-byte head chunk matching official Adobe After Effects preset format:
     // 00000003 000000<targetByte> 00000001 01020000
@@ -420,485 +425,309 @@ function getOutputFilename(originalName, targetYear, namingPattern = 'suffix_yea
 
 // DOM Setup and Events
 document.addEventListener('DOMContentLoaded', () => {
-  const dropZone = document.getElementById('dropZone');
-  const fileInput = document.getElementById('fileInput');
-  const folderInput = document.getElementById('folderInput');
-  const fileList = document.getElementById('fileList');
-  const emptyQueue = document.getElementById('emptyQueue');
-  const queueCount = document.getElementById('queueCount');
-  const btnProcessAll = document.getElementById('btnProcessAll');
-  const btnDownloadZip = document.getElementById('btnDownloadZip');
-  const btnClearQueue = document.getElementById('btnClearQueue');
-  const targetYearSelect = document.getElementById('targetYearSelect');
-  const buildSelect = document.getElementById('buildSelect');
-  const osFilter = document.getElementById('osFilter');
-  const deepPatchSwitch = document.getElementById('deepPatchSwitch');
-  const namingSelect = document.getElementById('namingSelect');
+  const $ = (id) => document.getElementById(id);
+  const dropZone = $('dropZone');
+  const fileInput = $('fileInput');
+  const folderInput = $('folderInput');
+  const fileList = $('fileList');
+  const queuePanel = $('queuePanel');
+  const queueCount = $('queueCount');
+  const resultHint = $('resultHint');
+  const notice = $('notice');
+  const btnDownloadZip = $('btnDownloadZip');
+  const btnClearQueue = $('btnClearQueue');
+  const targetYearSelect = $('targetYearSelect');
+  const buildSelect = $('buildSelect');
+  const osFilter = $('osFilter');
+  const deepPatchSwitch = $('deepPatchSwitch');
+  const namingSelect = $('namingSelect');
+  const inspectorModal = $('inspectorModal');
+  const modalClose = $('modalClose');
+  const modalTitle = $('modalTitle');
+  const modalBody = $('modalBody');
 
-  // Modal elements
-  const inspectorModal = document.getElementById('inspectorModal');
-  const modalClose = document.getElementById('modalClose');
-  const modalTitle = document.getElementById('modalTitle');
-  const modalBody = document.getElementById('modalBody');
+  let noticeTimer = null;
+  function showNotice(text, kind = 'info') {
+    notice.textContent = text;
+    notice.className = `notice notice-${kind}`;
+    notice.hidden = false;
+    clearTimeout(noticeTimer);
+    if (kind !== 'error') noticeTimer = setTimeout(() => { notice.hidden = true; }, 6000);
+  }
 
-  // Populate Build Presets from builds-data.js
+  const targetYear = () => parseInt(targetYearSelect.value);
+
+  // Build presets from builds-data.js
   function populateBuilds() {
     if (typeof AE_BUILDS === 'undefined') return;
-    const year = parseInt(targetYearSelect.value);
+    const year = targetYear();
     const os = osFilter.value;
-
-    buildSelect.innerHTML = '<option value="">Auto (Clean Major Signature - Recommended)</option>';
-    const filtered = AE_BUILDS.filter(b => {
+    buildSelect.innerHTML = '<option value="">Automatic (recommended)</option>';
+    AE_BUILDS.filter(b => {
       const matchYear = b.version.startsWith(year.toString()) || b.version.includes(`v${year - 2000}.`);
       const matchOS = os === 'all' || b.version.toLowerCase().includes(os.toLowerCase());
       return matchYear && matchOS;
-    });
-
-    filtered.forEach(b => {
+    }).forEach(b => {
       const opt = document.createElement('option');
       opt.value = b.hex;
-      opt.textContent = `${b.version} [Hex: ${b.hex.substring(0, 10)}...]`;
+      opt.textContent = b.version;
       buildSelect.appendChild(opt);
     });
   }
-
   populateBuilds();
-  if (targetYearSelect) targetYearSelect.addEventListener('change', populateBuilds);
-  if (osFilter) osFilter.addEventListener('change', populateBuilds);
 
-  // Settings changed: finished files no longer match them, so mark them ready again
-  function invalidateResults() {
-    const year = parseInt(targetYearSelect.value);
-    fileQueue.forEach(item => {
-      if (item.status === 'success' || item.status === 'error') {
-        item.status = 'ready';
-        item.resultData = null;
-        item.diffs = [];
-      }
-      if (item.status === 'ready') item.targetYear = year;
-    });
-    if (fileQueue.length) updateQueueUI();
+  // Example names follow the chosen version
+  function updateNamingExamples() {
+    const y = targetYear();
+    const ex = { suffix_year: `name_AE${y}.aep`, suffix_downgraded: 'name_downgraded.aep', prefix: `AE${y}_name.aep`, original: 'name.aep (same as original)' };
+    [...namingSelect.options].forEach(o => { o.textContent = ex[o.value] || o.textContent; });
   }
-  [targetYearSelect, buildSelect, osFilter, deepPatchSwitch].forEach(el => {
-    if (el) el.addEventListener('change', invalidateResults);
+  updateNamingExamples();
+
+  // Any setting change re-converts everything with the new settings
+  targetYearSelect.addEventListener('change', () => { populateBuilds(); updateNamingExamples(); reconvertAll(); });
+  osFilter.addEventListener('change', () => { populateBuilds(); reconvertAll(); });
+  buildSelect.addEventListener('change', reconvertAll);
+  deepPatchSwitch.addEventListener('change', reconvertAll);
+  namingSelect.addEventListener('change', updateQueueUI);
+
+  // Picking files
+  $('btnPickFiles').addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+  $('btnPickFolder').addEventListener('click', (e) => { e.stopPropagation(); folderInput.click(); });
+  dropZone.addEventListener('click', (e) => { if (!e.target.closest('button')) fileInput.click(); });
+  dropZone.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === dropZone) { e.preventDefault(); fileInput.click(); }
   });
+  ['dragenter', 'dragover'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add('dragover'); }));
+  ['dragleave', 'drop'].forEach(ev => dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove('dragover'); }));
+  dropZone.addEventListener('drop', (e) => handleAddedFiles(Array.from(e.dataTransfer.files)));
+  [fileInput, folderInput].forEach(input => input.addEventListener('change', () => {
+    if (input.files.length) handleAddedFiles(Array.from(input.files));
+    input.value = '';
+  }));
 
-  // Drag and drop handlers
-  if (dropZone) {
-    ['dragenter', 'dragover'].forEach(eventName => {
-      dropZone.addEventListener(eventName, (e) => {
-        e.preventDefault();
-        dropZone.classList.add('dragover');
-      });
-    });
-
-    ['dragleave', 'drop'].forEach(eventName => {
-      dropZone.addEventListener(eventName, (e) => {
-        e.preventDefault();
-        dropZone.classList.remove('dragover');
-      });
-    });
-
-    dropZone.addEventListener('drop', (e) => {
-      const files = Array.from(e.dataTransfer.files);
-      handleAddedFiles(files);
-    });
-
-    dropZone.addEventListener('click', (e) => {
-      if (!e.target.closest('button') && fileInput) {
-        fileInput.click();
-      }
-    });
-  }
-
-  if (fileInput) {
-    fileInput.addEventListener('change', () => {
-      if (fileInput.files.length) {
-        handleAddedFiles(Array.from(fileInput.files));
-        fileInput.value = '';
-      }
-    });
-  }
-
-  if (folderInput) {
-    folderInput.addEventListener('change', () => {
-      if (folderInput.files.length) {
-        handleAddedFiles(Array.from(folderInput.files));
-        folderInput.value = '';
-      }
-    });
-  }
-
-  // Handle incoming files
   async function handleAddedFiles(files) {
-    try {
-      playAudio('click');
-      const validExtensions = ['aep', 'ffx', 'aet', 'aepx'];
-      const filtered = files.filter(f => {
-        const ext = f.name.split('.').pop().toLowerCase();
-        return validExtensions.includes(ext);
-      });
-
-      if (filtered.length === 0) {
-        alert('Please upload valid After Effects project (.aep, .aet, .aepx) or preset (.ffx) files.');
-        return;
-      }
-
-      for (const f of filtered) {
-        const inspection = await inspectFile(f);
-        inspection.id = 'item_' + Math.random().toString(36).substr(2, 9);
-        inspection.status = 'ready'; // ready, processing, success, error
-        inspection.targetYear = parseInt(targetYearSelect.value);
-        inspection.resultData = null;
-        inspection.diffs = [];
-        fileQueue.push(inspection);
-      }
-
-      updateQueueUI();
-    } catch (err) {
-      console.error('Error handling uploaded files:', err);
-      alert('Error reading uploaded file: ' + err.message);
-    }
-  }
-
-  // Update UI queue
-  function updateQueueUI() {
-    queueCount.textContent = fileQueue.length;
-    if (fileQueue.length === 0) {
-      emptyQueue.style.display = 'block';
-      fileList.innerHTML = '';
-      btnProcessAll.disabled = true;
-      btnDownloadZip.disabled = true;
-      btnClearQueue.disabled = true;
+    const valid = ['aep', 'ffx', 'aet', 'aepx'];
+    const picked = files.filter(f => valid.includes(f.name.split('.').pop().toLowerCase()));
+    const skipped = files.length - picked.length;
+    if (picked.length === 0) {
+      showNotice(`Nothing to convert. Use After Effects files: .aep, .aet, .aepx or .ffx.`, 'error');
       return;
     }
-
-    emptyQueue.style.display = 'none';
-    btnProcessAll.disabled = false;
-    btnClearQueue.disabled = false;
-
-    // Check if any processed for ZIP download
-    const anyDone = fileQueue.some(i => i.status === 'success');
-    btnDownloadZip.disabled = !anyDone;
-
-    fileList.innerHTML = '';
-    fileQueue.forEach(item => {
-      const el = document.createElement('div');
-      el.className = 'file-row';
-      el.id = item.id;
-
-      const sizeStr = formatBytes(item.size);
-      const isDone = item.status === 'success';
-
-      let statusText = 'Ready';
-      if (item.status === 'processing') statusText = 'Processing';
-      else if (item.status === 'success') statusText = 'Complete';
-      else if (item.status === 'error') statusText = 'Failed';
-
-      el.innerHTML = `
-        <span class="file-ext">${item.type}</span>
-        <div class="file-meta-col">
-          <div class="file-title" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</div>
-          <div class="file-submeta">
-            <span>${sizeStr}</span>
-            <span class="tag-version source">${item.detectedVersion}</span>
-            <span>&rarr;</span>
-            <span class="tag-version target">AE ${item.targetYear}</span>
-          </div>
-        </div>
-        <div class="file-status-col">
-          <span class="status-label ${item.status}">${statusText}</span>
-        </div>
-        <div class="file-controls">
-          ${isDone ? `
-            <button class="btn btn-sm btn-secondary btn-inspect" data-id="${item.id}" title="Inspect binary differences">
-              Inspect
-            </button>
-            <button class="btn btn-sm btn-primary btn-download" data-id="${item.id}" title="Download modified file">
-              Download
-            </button>
-          ` : `
-            <button class="btn btn-sm btn-primary btn-single-process" data-id="${item.id}">
-              Downgrade
-            </button>
-          `}
-          <button class="btn-icon btn-remove" data-id="${item.id}" title="Remove from queue">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-      `;
-      fileList.appendChild(el);
-    });
-
-    attachItemEventListeners();
-  }
-
-  function attachItemEventListeners() {
-    // Single process
-    document.querySelectorAll('.btn-single-process').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.dataset.id;
-        const item = fileQueue.find(i => i.id === id);
-        if (item) processSingleItem(item);
-      };
-    });
-
-    // Single download
-    document.querySelectorAll('.btn-download').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.dataset.id;
-        const item = fileQueue.find(i => i.id === id);
-        if (item && item.resultData) {
-          playAudio('click');
-          downloadItem(item);
-        }
-      };
-    });
-
-    // Inspect
-    document.querySelectorAll('.btn-inspect').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.dataset.id;
-        const item = fileQueue.find(i => i.id === id);
-        if (item) openInspectorModal(item);
-      };
-    });
-
-    // Remove
-    document.querySelectorAll('.btn-remove').forEach(btn => {
-      btn.onclick = () => {
-        const id = btn.dataset.id;
-        const idx = fileQueue.findIndex(i => i.id === id);
-        if (idx !== -1) {
-          playAudio('click');
-          fileQueue.splice(idx, 1);
-          updateQueueUI();
-        }
-      };
-    });
-  }
-
-  // Downgrade single file
-  async function processSingleItem(item) {
-    item.status = 'processing';
-    item.targetYear = parseInt(targetYearSelect.value);
+    notice.hidden = true;
+    const added = [];
+    for (const f of picked) {
+      try {
+        const item = await inspectFile(f);
+        item.id = 'item_' + Math.random().toString(36).slice(2, 11);
+        item.status = 'ready';
+        item.targetYear = targetYear();
+        item.resultData = null;
+        item.diffs = [];
+        fileQueue.push(item);
+        added.push(item);
+      } catch (err) {
+        console.error('Could not read', f.name, err);
+        showNotice(`Couldn't read ${f.name}: ${err.message}`, 'error');
+      }
+    }
+    added.forEach(convert);
     updateQueueUI();
+    const failed = added.filter(i => i.status === 'error').length;
+    if (skipped) showNotice(`${skipped} file${skipped > 1 ? 's were' : ' was'} skipped because ${skipped > 1 ? "they aren't" : "it isn't"} an After Effects file.`, 'info');
+    else if (failed) showNotice(`${failed} file${failed > 1 ? 's' : ''} couldn't be converted. See the list below.`, 'error');
+    queuePanel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+  }
 
+  function convert(item) {
+    item.targetYear = targetYear();
     try {
-      await new Promise(r => setTimeout(r, 150)); // UI smoothness
-      const options = {
+      const res = processDowngrade(item, item.targetYear, {
         deepPatch: deepPatchSwitch.checked,
         targetBuildHex: buildSelect.value || null
-      };
-
-      const res = processDowngrade(item, item.targetYear, options);
+      });
       item.resultData = res.data;
       item.diffs = res.diffs;
       item.status = 'success';
-      playAudio('success');
+      item.errorMsg = '';
     } catch (err) {
       console.error(err);
       item.status = 'error';
+      item.resultData = null;
       item.errorMsg = err.message;
     }
-
-    updateQueueUI();
   }
 
-  // Download single item
-  function downloadItem(item) {
-    const outName = getOutputFilename(item.file.name, item.targetYear, namingSelect.value);
-    const blob = new Blob([item.resultData], { type: 'application/octet-stream' });
+  function reconvertAll() {
+    if (!fileQueue.length) return;
+    fileQueue.forEach(convert);
+    updateQueueUI();
+    showNotice(`Re-converted ${fileQueue.length} file${fileQueue.length > 1 ? 's' : ''} for After Effects ${targetYear()}.`, 'success');
+  }
+
+  function updateQueueUI() {
+    queueCount.textContent = fileQueue.length;
+    queuePanel.hidden = fileQueue.length === 0;
+    const done = fileQueue.filter(i => i.status === 'success');
+    btnDownloadZip.hidden = done.length < 2;
+
+    fileList.innerHTML = '';
+    fileQueue.forEach(item => {
+      const ok = item.status === 'success';
+      const el = document.createElement('div');
+      el.className = `file-row${ok ? '' : ' file-row-error'}`;
+      el.innerHTML = `
+        <span class="file-ext">${escapeHtml(item.type)}</span>
+        <div class="file-meta-col">
+          <div class="file-title" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</div>
+          <div class="file-submeta">
+            ${ok ? `<span class="tag-version source">${item.detectedYear ? `AE ${item.detectedYear}` : 'Unknown version'}</span><span aria-hidden="true">&rarr;</span><span class="tag-version target">AE ${item.targetYear}</span><span>${formatBytes(item.size)}</span>`
+                 : `<span class="file-error">${escapeHtml(item.errorMsg || 'Could not convert')}</span>`}
+          </div>
+        </div>
+        <div class="file-controls">
+          ${ok ? `<button type="button" class="btn-link btn-inspect" data-id="${item.id}">Details</button>
+                  <button type="button" class="btn btn-primary btn-sm btn-download" data-id="${item.id}">Download</button>` : ''}
+          <button type="button" class="btn-icon btn-remove" data-id="${item.id}" aria-label="Remove ${escapeHtml(item.file.name)}">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>`;
+      fileList.appendChild(el);
+    });
+
+    resultHint.textContent = done.length
+      ? `Open the downloaded file in After Effects ${targetYear()}. Anything that version doesn't have, such as newer effects or plugins you haven't installed, will show as missing. Keep your original file.`
+      : '';
+  }
+
+  // One listener for all row buttons
+  fileList.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-id]');
+    if (!btn) return;
+    const idx = fileQueue.findIndex(i => i.id === btn.dataset.id);
+    if (idx === -1) return;
+    const item = fileQueue[idx];
+    if (btn.classList.contains('btn-download')) downloadItem(item);
+    else if (btn.classList.contains('btn-inspect')) openInspectorModal(item);
+    else if (btn.classList.contains('btn-remove')) { fileQueue.splice(idx, 1); updateQueueUI(); }
+  });
+
+  function saveBlob(blob, name) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = outName;
+    a.download = name;
     document.body.appendChild(a);
     a.click();
-    document.body.removeChild(a);
+    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   }
 
-  // Downgrade All button
-  btnProcessAll.addEventListener('click', async () => {
-    if (isProcessingAll) return;
-    isProcessingAll = true;
-    btnProcessAll.disabled = true;
+  function downloadItem(item) {
+    saveBlob(new Blob([item.resultData], { type: 'application/octet-stream' }),
+      getOutputFilename(item.file.name, item.targetYear, namingSelect.value));
+  }
 
-    for (const item of fileQueue) {
-      if (item.status !== 'success') {
-        await processSingleItem(item);
-      }
-    }
-
-    isProcessingAll = false;
-    btnProcessAll.disabled = false;
-    updateQueueUI();
-  });
-
-  // Download All as ZIP
   btnDownloadZip.addEventListener('click', async () => {
-    const successItems = fileQueue.filter(i => i.status === 'success' && i.resultData);
-    if (successItems.length === 0) return;
-
-    if (typeof JSZip === 'undefined') {
-      alert('JSZip library is loading. Please try again.');
-      return;
-    }
-
-    playAudio('click');
+    const done = fileQueue.filter(i => i.status === 'success' && i.resultData);
+    if (!done.length) return;
+    if (typeof JSZip === 'undefined') { showNotice('The ZIP tool is still loading. Try again in a moment.', 'error'); return; }
     const label = btnDownloadZip.textContent;
     btnDownloadZip.disabled = true;
-    btnDownloadZip.textContent = 'Compressing...';
-
+    btnDownloadZip.textContent = 'Zipping...';
     try {
       const zip = new JSZip();
-      successItems.forEach(item => {
-        const outName = getOutputFilename(item.file.name, item.targetYear, namingSelect.value);
-        zip.file(outName, item.resultData);
+      const used = new Set();
+      done.forEach(item => {
+        let name = getOutputFilename(item.file.name, item.targetYear, namingSelect.value);
+        // two files with the same name (from different folders) must not overwrite each other
+        for (let n = 2; used.has(name); n++) name = name.replace(/(\.[^.]+)$/, ` (${n})$1`);
+        used.add(name);
+        zip.file(name, item.resultData);
       });
-
-      const content = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(content);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `AfterEffects_Downgraded_AE${successItems[0].targetYear}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 3000);
-      playAudio('success');
+      saveBlob(await zip.generateAsync({ type: 'blob' }), `AfterEffects_${done[0].targetYear}_files.zip`);
     } catch (err) {
       console.error('ZIP failed:', err);
-      alert('Could not create the ZIP: ' + err.message);
+      showNotice('Could not create the ZIP: ' + err.message, 'error');
     } finally {
       btnDownloadZip.textContent = label;
       btnDownloadZip.disabled = false;
     }
   });
 
-  // Clear queue
   btnClearQueue.addEventListener('click', () => {
-    if (confirm('Clear all files from queue?')) {
-      playAudio('click');
-      fileQueue.length = 0;
-      updateQueueUI();
-    }
+    fileQueue.length = 0;
+    notice.hidden = true;
+    updateQueueUI();
   });
 
-  // Inspector Modal
+  // Details modal
   function openInspectorModal(item) {
-    playAudio('click');
-    modalTitle.textContent = `${item.file.name} · Binary differences`;
-
+    modalTitle.textContent = `${item.file.name} · Changes`;
     let diffsHtml = '';
-    if (item.diffs && item.diffs.length > 0) {
+    if (item.diffs && item.diffs.length) {
       diffsHtml = `
-        <div style="font-size: 12px; font-weight: 500; color: var(--text-primary); margin-bottom: 6px;">Byte modifications</div>
+        <div class="modal-subhead">Bytes changed</div>
         <table class="hex-table" style="margin-bottom: 12px;">
-          <thead>
-            <tr>
-              <th>Target</th>
-              <th>Offset</th>
-              <th>Original</th>
-              <th>Patched</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Where</th><th>Offset</th><th>Before</th><th>After</th></tr></thead>
           <tbody>
-            ${item.diffs.map(d => {
-              if (d.offset !== undefined) {
-                return `
-                  <tr>
-                    <td>${d.chunk}</td>
-                    <td>0x${d.offset.toString(16).toUpperCase()} (${d.offset})</td>
-                    <td><span class="diff-old">0x${d.oldByte.toString(16).padStart(2, '0').toUpperCase()}</span></td>
-                    <td><span class="diff-new">0x${d.newByte.toString(16).padStart(2, '0').toUpperCase()}</span></td>
-                  </tr>
-                `;
-              } else {
-                return `
-                  <tr>
-                    <td>${d.chunk}</td>
-                    <td colspan="3" style="color: var(--color-success);">${d.description}</td>
-                  </tr>
-                `;
-              }
-            }).join('')}
+            ${item.diffs.map(d => d.offset !== undefined ? `
+              <tr>
+                <td>${escapeHtml(d.chunk)}</td>
+                <td>0x${d.offset.toString(16).toUpperCase()} (${d.offset})</td>
+                <td><span class="diff-old">0x${d.oldByte.toString(16).padStart(2, '0').toUpperCase()}</span></td>
+                <td><span class="diff-new">0x${d.newByte.toString(16).padStart(2, '0').toUpperCase()}</span></td>
+              </tr>` : `
+              <tr>
+                <td>${escapeHtml(d.chunk)}</td>
+                <td colspan="3" style="color: var(--color-success);">${escapeHtml(d.description)}</td>
+              </tr>`).join('')}
           </tbody>
-        </table>
-      `;
+        </table>`;
     }
-
-    // Build raw hex preview around head offset
     let hexViewHtml = '';
     if (item.headOffset !== -1 && item.resultData) {
       const start = Math.max(0, item.headOffset - 8);
       const end = Math.min(item.resultData.length, item.headOffset + 36);
-      const origSlice = item.u8.slice(start, end);
-      const newSlice = item.resultData.slice(start, end);
-
+      const mods = item.diffs.map(d => d.offset);
       hexViewHtml = `
-        <div style="font-size: 12px; font-weight: 500; color: var(--text-primary); margin-bottom: 6px;">
-          Hex preview (0x${start.toString(16).toUpperCase()} &ndash; 0x${end.toString(16).toUpperCase()})
-        </div>
+        <div class="modal-subhead">Header bytes (0x${start.toString(16).toUpperCase()} &ndash; 0x${end.toString(16).toUpperCase()})</div>
         <div class="hex-compare">
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-family: var(--font-mono);">Original</div>
-            <div class="hex-dump-box">${formatHexDump(origSlice, start, item.diffs.map(d => d.offset))}</div>
-          </div>
-          <div>
-            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-family: var(--font-mono);">Patched (AE ${item.targetYear})</div>
-            <div class="hex-dump-box">${formatHexDump(newSlice, start, item.diffs.map(d => d.offset), true)}</div>
-          </div>
-        </div>
-      `;
+          <div><div class="hex-label">Original</div><div class="hex-dump-box">${formatHexDump(item.u8.slice(start, end), start, mods)}</div></div>
+          <div><div class="hex-label">For AE ${item.targetYear}</div><div class="hex-dump-box">${formatHexDump(item.resultData.slice(start, end), start, mods, true)}</div></div>
+        </div>`;
     }
-
     modalBody.innerHTML = `
-      <div style="display: flex; gap: 16px; margin-bottom: 8px; font-size: 12px; font-family: var(--font-mono);">
-        <div><span style="color: var(--text-muted);">Format:</span> ${item.format}</div>
-        <div><span style="color: var(--text-muted);">Original:</span> ${item.detectedVersion}</div>
-        <div><span style="color: var(--text-muted);">Target:</span> AE ${item.targetYear}</div>
+      <div class="modal-facts">
+        <div><span>Format</span> ${escapeHtml(item.format)}</div>
+        <div><span>Original</span> ${escapeHtml(item.detectedVersion)}</div>
+        <div><span>Now</span> AE ${item.targetYear}</div>
       </div>
       ${diffsHtml}
-      ${hexViewHtml}
-    `;
-
+      ${hexViewHtml}`;
     inspectorModal.classList.add('open');
+    modalClose.focus();
   }
 
   function formatHexDump(bytes, startOffset, modifiedOffsets = [], isNew = false) {
-    let lines = [];
+    const lines = [];
     for (let i = 0; i < bytes.length; i += 16) {
       const slice = bytes.slice(i, i + 16);
       const lineOffset = (startOffset + i).toString(16).padStart(6, '0').toUpperCase();
       const hexParts = Array.from(slice).map((b, idx) => {
-        const curOff = startOffset + i + idx;
-        const isMod = modifiedOffsets.includes(curOff);
         const hex = b.toString(16).padStart(2, '0').toUpperCase();
-        if (isMod) {
-          return isNew ? `<span class="diff-new">${hex}</span>` : `<span class="diff-old">${hex}</span>`;
-        }
-        return hex;
+        return modifiedOffsets.includes(startOffset + i + idx) ? `<span class="${isNew ? 'diff-new' : 'diff-old'}">${hex}</span>` : hex;
       }).join(' ');
-
-      const ascii = Array.from(slice).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join('');
-      lines.push(`${lineOffset}:  ${hexParts.padEnd(52, ' ')} | ${ascii}`);
+      const ascii = escapeHtml(Array.from(slice).map(b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : '.').join(''));
+      lines.push(`${lineOffset}:  ${hexParts} | ${ascii}`);
     }
     return lines.join('\n');
   }
 
-  if (modalClose && inspectorModal) {
-    modalClose.addEventListener('click', () => {
-      inspectorModal.classList.remove('open');
-    });
-  }
-
-  if (inspectorModal) {
-    inspectorModal.addEventListener('click', (e) => {
-      if (e.target === inspectorModal) inspectorModal.classList.remove('open');
-    });
-  }
+  const closeModal = () => inspectorModal.classList.remove('open');
+  modalClose.addEventListener('click', closeModal);
+  inspectorModal.addEventListener('click', (e) => { if (e.target === inspectorModal) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && inspectorModal.classList.contains('open')) closeModal(); });
 });
 
 function escapeHtml(s) {

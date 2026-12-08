@@ -297,144 +297,114 @@
 
     <!-- Main Grid -->
     <div class="dashboard-grid">
-      <!-- Left Column: Dropzone and Queue -->
-      <div style="display: flex; flex-direction: column; gap: 16px;">
-        
-        <!-- Dropzone -->
-        <div class="drop-zone" id="dropZone">
+      <!-- Main flow: pick version, drop files, download -->
+      <div class="flow-col">
+
+        <!-- Step 1: version -->
+        <div class="panel step-card">
+          <label class="step-label" for="targetYearSelect"><span class="step-num">1</span>Which After Effects do you have?</label>
+          <select id="targetYearSelect" class="select-field version-select">
+            <option value="2025">After Effects 2025 (v25)</option>
+            <option value="2024" selected>After Effects 2024 (v24)</option>
+            <option value="2023">After Effects 2023 (v23)</option>
+            <option value="2022">After Effects 2022 (v22)</option>
+            <option value="2021">After Effects 2021 (v18)</option>
+            <option value="2020">After Effects 2020 (v17)</option>
+            <option value="2019">After Effects CC 2019 (v16)</option>
+            <option value="2018">After Effects CC 2018 (v15)</option>
+          </select>
+          <p class="step-hint">Not sure? In After Effects open <strong>Help &gt; About After Effects</strong>.</p>
+        </div>
+
+        <!-- Step 2: files -->
+        <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-describedby="dropHelp">
+          <span class="step-label step-label-center"><span class="step-num">2</span>Add your project or presets</span>
           <div class="drop-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </div>
-          <div class="drop-prompt">Drop files or folders here</div>
-          <div class="drop-subtext">Processes instantly in your browser without uploading to any server</div>
-          
-          <div class="format-tags">
-            <span class="format-tag">.aep</span>
-            <span class="format-tag">.ffx</span>
-            <span class="format-tag">.aet</span>
-            <span class="format-tag">.aepx</span>
-          </div>
+          <div class="drop-prompt">Drop files or a folder here</div>
+          <div class="drop-subtext" id="dropHelp">.aep, .aet, .aepx and .ffx. Converted right away in your browser, nothing is uploaded.</div>
 
           <div class="drop-actions">
-            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fileInput').click(); event.stopPropagation();">
-              Select files
-            </button>
-            <button class="btn btn-secondary btn-sm" onclick="document.getElementById('folderInput').click(); event.stopPropagation();">
-              Select folder
-            </button>
+            <button type="button" class="btn btn-primary" id="btnPickFiles">Choose files</button>
+            <button type="button" class="btn btn-secondary" id="btnPickFolder">Choose folder</button>
           </div>
 
-          <input type="file" id="fileInput" multiple accept=".aep,.ffx,.aet,.aepx" style="display: none;">
-          <input type="file" id="folderInput" webkitdirectory directory multiple style="display: none;">
+          <input type="file" id="fileInput" multiple accept=".aep,.ffx,.aet,.aepx" hidden>
+          <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
         </div>
 
-        <!-- Queue Panel -->
-        <div class="panel queue-panel">
+        <!-- Inline messages (replaces browser alerts) -->
+        <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+        <!-- Step 3: results -->
+        <div class="panel queue-panel" id="queuePanel" hidden>
           <div class="queue-bar">
             <div class="queue-title-wrap">
-              <span class="panel-title">Queue</span>
+              <span class="step-label"><span class="step-num">3</span>Download</span>
               <span class="queue-badge" id="queueCount">0</span>
             </div>
-
             <div class="queue-btns">
-              <button class="btn btn-secondary btn-sm" id="btnClearQueue" disabled>
-                Clear
-              </button>
-              <button class="btn btn-primary btn-sm" id="btnProcessAll" disabled>
-                Downgrade all
-              </button>
-              <button class="btn btn-secondary btn-sm" id="btnDownloadZip" disabled>
-                Download ZIP
-              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnClearQueue">Clear</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnDownloadZip" hidden>Download all (ZIP)</button>
             </div>
           </div>
-
-          <!-- Empty State -->
-          <div class="empty-state" id="emptyQueue">
-            No files in queue. Add files above to start.
-          </div>
-
-          <!-- File List -->
           <div class="file-list" id="fileList"></div>
+          <p class="result-hint" id="resultHint"></p>
         </div>
-
       </div>
 
-      <!-- Right Column: Settings & Details -->
-      <div style="display: flex; flex-direction: column; gap: 16px;">
-        <div class="panel settings-form">
-          <div class="panel-title">Target version</div>
+      <!-- Side: advanced options, collapsed -->
+      <div class="side-col">
+        <details class="panel advanced">
+          <summary class="advanced-summary">
+            <span>Advanced options</span>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <p class="advanced-note">The defaults work for almost everyone. Changing these re-converts your files.</p>
 
-          <!-- Target Year -->
-          <div class="control-group">
-            <label class="control-label" for="targetYearSelect">
-              Target release
-              <span class="control-label-hint">Schema</span>
-            </label>
-            <select id="targetYearSelect" class="select-field">
-              <option value="2025">After Effects 2025 (v25.x)</option>
-              <option value="2024" selected>After Effects 2024 (v24.x)</option>
-              <option value="2023">After Effects 2023 (v23.x)</option>
-              <option value="2022">After Effects 2022 (v22.x)</option>
-              <option value="2021">After Effects 2021 (v18.x)</option>
-              <option value="2020">After Effects 2020 (v17.x)</option>
-              <option value="2019">After Effects CC 2019 (v16.x)</option>
-              <option value="2018">After Effects CC 2018 (v15.x)</option>
-            </select>
-          </div>
-
-          <!-- Platform Profile -->
-          <div class="control-group">
-            <label class="control-label" for="osFilter">
-              Platform signature
-              <span class="control-label-hint">Header OS</span>
-            </label>
-            <select id="osFilter" class="select-field">
-              <option value="all" selected>Universal / all systems</option>
-              <option value="Win">Windows</option>
-              <option value="Mac Arm 64">Apple Silicon (ARM64)</option>
-              <option value="Mac">Intel Mac</option>
-            </select>
-          </div>
-
-          <!-- Exact Build Signature -->
-          <div class="control-group">
-            <label class="control-label" for="buildSelect">
-              Exact build profile
-              <span class="control-label-hint">139 builds</span>
-            </label>
-            <select id="buildSelect" class="select-field">
-              <option value="">Auto (clean major signature)</option>
-            </select>
-          </div>
-
-          <!-- Deep Patching Toggle -->
           <div class="toggle-row">
             <div class="toggle-info">
-              <span class="toggle-title">Sync XMP metadata</span>
-              <span class="toggle-desc">Updates CreatorTool and softwareAgent XML</span>
+              <span class="toggle-title">Update version text in metadata</span>
+              <span class="toggle-desc">Rewrites "After Effects 2026" in the file's XMP data too</span>
             </div>
             <label class="switch">
-              <input type="checkbox" id="deepPatchSwitch" checked>
+              <input type="checkbox" id="deepPatchSwitch" checked aria-label="Update version text in metadata">
               <span class="slider"></span>
             </label>
           </div>
 
-          <!-- Output Naming -->
           <div class="control-group">
-            <label class="control-label" for="namingSelect">Output naming</label>
+            <label class="control-label" for="namingSelect">File name</label>
             <select id="namingSelect" class="select-field">
-              <option value="suffix_year" selected>[name]_AE[year].[ext]</option>
-              <option value="suffix_downgraded">[name]_downgraded.[ext]</option>
-              <option value="prefix">AE[year]_[name].[ext]</option>
-              <option value="original">[name].[ext]</option>
+              <option value="suffix_year" selected>name_AE2024.aep</option>
+              <option value="suffix_downgraded">name_downgraded.aep</option>
+              <option value="prefix">AE2024_name.aep</option>
+              <option value="original">name.aep (same as original)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="osFilter">Build list: system</label>
+            <select id="osFilter" class="select-field">
+              <option value="all" selected>All systems</option>
+              <option value="Win">Windows</option>
+              <option value="Mac Arm 64">Apple Silicon Mac</option>
+              <option value="Mac">Intel Mac</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="buildSelect">Exact build (.aep only)</label>
+            <select id="buildSelect" class="select-field">
+              <option value="">Automatic (recommended)</option>
             </select>
           </div>
 
           <div class="info-callout">
-            <strong>How presets work:</strong> For .ffx presets, the engine rewrites both the version byte and the stream schema version (0x01), allowing AE 2024/2023 to parse the parameter streams without dropping effects.
+            <strong>Presets:</strong> for .ffx files the version byte and the preset schema are both rewritten, so AE 2024 and 2023 can read the effect settings.
           </div>
-        </div>
+        </details>
       </div>
     </div>
 
@@ -590,11 +560,11 @@
   </div>
 
   <!-- Inspector Modal -->
-  <div class="modal-overlay" id="inspectorModal">
+  <div class="modal-overlay" id="inspectorModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-card">
       <div class="modal-header">
-        <span class="modal-title" id="modalTitle">Binary inspector</span>
-        <button class="btn-icon" id="modalClose">
+        <span class="modal-title" id="modalTitle">Changes</span>
+        <button type="button" class="btn-icon" id="modalClose" aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
