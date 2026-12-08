@@ -116,7 +116,7 @@ async function inspectFile(file) {
     isValid: false,
     format: 'unknown',
     detectedVersion: 'Unknown',
-    detectedYear: 2024,
+    detectedYear: null,
     headOffset: -1,
     originalHeadBytes: null,
     buildInfo: null,
@@ -252,6 +252,33 @@ async function inspectFile(file) {
   return inspection;
 }
 
+// Replace an ASCII string with another of the same length directly in the bytes.
+// Binary files must never go through TextDecoder/TextEncoder: bytes >= 0x80 would change.
+function replaceAsciiInPlace(u8, from, to) {
+  if (from.length !== to.length) throw new Error('replacement must keep the length');
+  const f = Array.from(from, c => c.charCodeAt(0));
+  const r = Array.from(to, c => c.charCodeAt(0));
+  let count = 0;
+  outer: for (let i = 0; i <= u8.length - f.length; i++) {
+    for (let j = 0; j < f.length; j++) if (u8[i + j] !== f[j]) continue outer;
+    u8.set(r, i);
+    count++;
+    i += f.length - 1;
+  }
+  return count;
+}
+
+function patchXmpYears(u8, targetYear, includeShort) {
+  let patched = 0;
+  for (let y = 2028; y > targetYear; y--) {
+    // "Adobe After Effects 2026" also contains "After Effects 2026", so the short form covers both
+    const from = includeShort ? `After Effects ${y}` : `Adobe After Effects ${y}`;
+    const to = includeShort ? `After Effects ${targetYear}` : `Adobe After Effects ${targetYear}`;
+    if (replaceAsciiInPlace(u8, from, to)) patched++;
+  }
+  return patched;
+}
+
 // Core Downgrader
 function processDowngrade(item, targetYear, options = {}) {
   const { deepPatch = true, targetBuildHex = null } = options;
@@ -272,7 +299,7 @@ function processDowngrade(item, targetYear, options = {}) {
       0x01, 0x02, 0x00, 0x00
     ];
 
-    if (item.headOffset !== -1) {
+    if (item.headOffset !== -1 && item.originalHeadBytes && item.originalHeadBytes.length >= 16) {
       for (let i = 0; i < 16; i++) {
         const off = item.headOffset + 8 + i;
         const oldVal = u8[off];
@@ -289,39 +316,14 @@ function processDowngrade(item, targetYear, options = {}) {
       }
     }
 
-    // 2. Patch XMP metadata strings
+    // 2. Patch XMP metadata strings (same length, in place)
     if (deepPatch) {
-      let text = new TextDecoder('latin1').decode(u8);
-      let xmpPatched = 0;
-      for (let y = 2028; y >= 2018; y--) {
-        if (y > targetYear) {
-          const s1 = `Adobe After Effects ${y}`;
-          const r1 = `Adobe After Effects ${targetYear}`;
-          if (text.includes(s1)) {
-            text = text.replaceAll(s1, r1);
-            xmpPatched++;
-          }
-          const s2 = `After Effects ${y}`;
-          const r2 = `After Effects ${targetYear}`;
-          if (text.includes(s2)) {
-            text = text.replaceAll(s2, r2);
-            xmpPatched++;
-          }
-        }
-      }
+      const xmpPatched = patchXmpYears(u8, targetYear, true);
       if (xmpPatched > 0) {
-        const patchedU8 = new TextEncoder('latin1').encode(text);
-        // Ensure all 16 head bytes stay intact
-        if (item.headOffset !== -1) {
-          for (let i = 0; i < 16; i++) {
-            patchedU8[item.headOffset + 8 + i] = targetHeadBytes[i];
-          }
-        }
         diffs.push({
           chunk: 'XMP Metadata XML',
           description: `Updated ${xmpPatched} XMP version strings to AE ${targetYear}`
         });
-        return { data: patchedU8, diffs };
       }
     }
 
@@ -361,30 +363,14 @@ function processDowngrade(item, targetYear, options = {}) {
       }
     }
 
-    // Deep patch XMP metadata
+    // Deep patch XMP metadata (same length, in place)
     if (deepPatch) {
-      let text = new TextDecoder('latin1').decode(u8);
-      let xmpPatched = 0;
-      for (let y = 2028; y >= 2018; y--) {
-        if (y > targetYear) {
-          const s1 = `Adobe After Effects ${y}`;
-          const r1 = `Adobe After Effects ${targetYear}`;
-          if (text.includes(s1)) {
-            text = text.replaceAll(s1, r1);
-            xmpPatched++;
-          }
-        }
-      }
+      const xmpPatched = patchXmpYears(u8, targetYear, false);
       if (xmpPatched > 0) {
-        const patchedU8 = new TextEncoder('latin1').encode(text);
-        if (item.headOffset !== -1) {
-          patchedU8[item.headOffset + 8 + 1] = targetByte;
-        }
         diffs.push({
           chunk: 'XMP Metadata XML',
           description: `Synchronized ${xmpPatched} XMP version markers to AE ${targetYear}`
         });
-        return { data: patchedU8, diffs };
       }
     }
 
@@ -393,7 +379,8 @@ function processDowngrade(item, targetYear, options = {}) {
     // XML format (.aepx)
     let text = new TextDecoder('utf-8').decode(u8);
     let count = 0;
-    const targetVerStr = `${targetMajor}.0`;
+    // AE 2021 and older are v18 and below, so the year doesn't give the version
+    const targetVerStr = `${(VERSION_INFO[targetYear] || { major: targetMajor }).major}.0`;
 
     // Replace bva="..."
     text = text.replace(/bva="[0-9\.]+"/g, () => { count++; return `bva="${targetVerStr}"`; });
@@ -479,6 +466,23 @@ document.addEventListener('DOMContentLoaded', () => {
   if (targetYearSelect) targetYearSelect.addEventListener('change', populateBuilds);
   if (osFilter) osFilter.addEventListener('change', populateBuilds);
 
+  // Settings changed: finished files no longer match them, so mark them ready again
+  function invalidateResults() {
+    const year = parseInt(targetYearSelect.value);
+    fileQueue.forEach(item => {
+      if (item.status === 'success' || item.status === 'error') {
+        item.status = 'ready';
+        item.resultData = null;
+        item.diffs = [];
+      }
+      if (item.status === 'ready') item.targetYear = year;
+    });
+    if (fileQueue.length) updateQueueUI();
+  }
+  [targetYearSelect, buildSelect, osFilter, deepPatchSwitch].forEach(el => {
+    if (el) el.addEventListener('change', invalidateResults);
+  });
+
   // Drag and drop handlers
   if (dropZone) {
     ['dragenter', 'dragover'].forEach(eventName => {
@@ -501,7 +505,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     dropZone.addEventListener('click', (e) => {
-      if (e.target.tagName !== 'BUTTON' && fileInput) {
+      if (!e.target.closest('button') && fileInput) {
         fileInput.click();
       }
     });
@@ -594,7 +598,7 @@ document.addEventListener('DOMContentLoaded', () => {
       el.innerHTML = `
         <span class="file-ext">${item.type}</span>
         <div class="file-meta-col">
-          <div class="file-title" title="${item.file.name}">${item.file.name}</div>
+          <div class="file-title" title="${escapeHtml(item.file.name)}">${escapeHtml(item.file.name)}</div>
           <div class="file-submeta">
             <span>${sizeStr}</span>
             <span class="tag-version source">${item.detectedVersion}</span>
@@ -743,28 +747,34 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     playAudio('click');
+    const label = btnDownloadZip.textContent;
     btnDownloadZip.disabled = true;
-    btnDownloadZip.textContent = 'Compressing ZIP...';
+    btnDownloadZip.textContent = 'Compressing...';
 
-    const zip = new JSZip();
-    successItems.forEach(item => {
-      const outName = getOutputFilename(item.file.name, item.targetYear, namingSelect.value);
-      zip.file(outName, item.resultData);
-    });
+    try {
+      const zip = new JSZip();
+      successItems.forEach(item => {
+        const outName = getOutputFilename(item.file.name, item.targetYear, namingSelect.value);
+        zip.file(outName, item.resultData);
+      });
 
-    const content = await zip.generateAsync({ type: 'blob' });
-    const url = URL.createObjectURL(content);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `AfterEffects_Downgraded_AE${targetYearSelect.value}.zip`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-
-    btnDownloadZip.textContent = 'Download All (ZIP)';
-    btnDownloadZip.disabled = false;
-    playAudio('success');
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `AfterEffects_Downgraded_AE${successItems[0].targetYear}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      playAudio('success');
+    } catch (err) {
+      console.error('ZIP failed:', err);
+      alert('Could not create the ZIP: ' + err.message);
+    } finally {
+      btnDownloadZip.textContent = label;
+      btnDownloadZip.disabled = false;
+    }
   });
 
   // Clear queue
@@ -831,7 +841,7 @@ document.addEventListener('DOMContentLoaded', () => {
         <div style="font-size: 12px; font-weight: 500; color: var(--text-primary); margin-bottom: 6px;">
           Hex preview (0x${start.toString(16).toUpperCase()} &ndash; 0x${end.toString(16).toUpperCase()})
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div class="hex-compare">
           <div>
             <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; font-family: var(--font-mono);">Original</div>
             <div class="hex-dump-box">${formatHexDump(origSlice, start, item.diffs.map(d => d.offset))}</div>
@@ -890,6 +900,10 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 });
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
 function formatBytes(bytes, decimals = 1) {
   if (bytes === 0) return '0 B';

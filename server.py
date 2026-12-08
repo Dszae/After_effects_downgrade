@@ -130,7 +130,8 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
         # Text-based XML Project
         try:
             text = data.decode('utf-8', errors='replace')
-            target_major = target_year - 2000
+            # AE 2021 and older are v18 and below, so the year doesn't give the version
+            target_major = VERSION_MAP[target_year]['major']
             import re
             text = re.sub(r'bva="[0-9\.]+"', f'bva="{target_major}.0"', text)
             text = re.sub(r'app_version="[0-9\.]+"', f'app_version="{target_major}.0"', text)
