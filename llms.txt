@@ -11,7 +11,7 @@ After Effects Downgrader is a client-side web application and Python CLI tool de
 - **Source Code**: https://github.com/Dszae/After_effects_downgrade
 - **Author**: Dipesh Sapkota (https://www.dipeshsapkota7.com.np/)
 - **License**: MIT License
-- **Privacy**: 100% client-side execution via WebAssembly and JavaScript TypedArrays; zero files, telemetry, or metadata are transmitted to external servers.
+- **Privacy**: 100% client-side execution in JavaScript (TypedArrays) in the browser; zero files, telemetry, or metadata are transmitted to external servers.
 
 ## How It Works
 1. **AEP / AET Container Parsing**:
@@ -30,3 +30,34 @@ After Effects Downgrader is a client-side web application and Python CLI tool de
 - **Version Lock Bypass vs Feature Backporting**: This tool modifies binary schema headers to bypass the application version check ("This file was created with a newer version of After Effects - time to upgrade your application!"). It does not backport features or third-party plugins that do not exist in the older After Effects release.
 - **Layer Selection Requirement**: When applying presets containing `ADBE Effect Parade`, After Effects requires an active layer (e.g., Adjustment Layer or Solid) to be selected in the composition timeline.
 
+## Frequently Asked Questions
+
+### How do I open a newer After Effects project in an older version?
+Drop the .aep or .aet file into the converter above, pick the After Effects version you have installed (for example 2024 or 2023) and press Downgrade. The tool rewrites the version byte in the file's RIFX head chunk and the version strings in its XMP metadata, then gives you a copy that your older After Effects will open. Your original file is not changed.
+
+### How do I fix the “newer version of After Effects” error?
+That error appears because After Effects checks the major version stored in the file header before loading anything. If the number is higher than its own, it stops. Downgrading the file sets that number to your version, so the check passes and the project loads.
+
+### Can After Effects save a project for an older version by itself?
+Only one major version back. In After Effects use File > Save As > Save a Copy As and pick the previous version (for example a 2025 project saved for 2024). To go back further, such as 2026 to 2022, or to convert .ffx presets, use this tool.
+
+### Which After Effects versions are supported?
+Source files from After Effects 2026 and 2025, and anything newer than your target. Targets: After Effects 2025, 2024, 2023, 2022, 2021 (v18), 2020 (v17), CC 2019 (v16) and CC 2018 (v15). For the fewest problems, target 2024 or 2023.
+
+### Can I downgrade .ffx animation presets?
+Yes. For .ffx presets the tool rewrites the version byte and changes the preset stream schema from 5 to 1, which older releases such as After Effects 2024 and 2023 need to read the effect parameters. You can drop a whole folder of presets and download them together as a ZIP.
+
+### Why does a downgraded .ffx preset apply nothing?
+Presets that add effects need a layer selected in the timeline first, such as an Adjustment Layer or a Solid. If the preset uses third-party plugins (Sapphire, Deep Glow, Trapcode and so on), those plugins must be installed too.
+
+### Will my effects, expressions and plugins still work after downgrading?
+Anything your older After Effects already supports will load normally. Features that don't exist in that version, such as the Advanced 3D renderer or 3D model layers in versions before 2024, can't be added back by changing the file version. Those layers load blank or show missing-effect warnings. Keep your original file and test one composition first.
+
+### Are my files uploaded to a server?
+No. The conversion runs in JavaScript inside your browser tab. Your project files and presets are never sent anywhere.
+
+### Does it work on Mac and Windows?
+Yes. It runs in any modern browser on Windows, macOS or Linux, and the downgraded files open in After Effects on either system. There is also a Python command-line version for batch work.
+
+### Is the After Effects Downgrader free?
+Yes. It is free to use and open source under the MIT license. The code is on GitHub at github.com/Dszae/After_effects_downgrade.

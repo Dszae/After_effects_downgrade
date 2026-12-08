@@ -41,10 +41,10 @@
     "@type": "WebApplication",
     "name": "After Effects Downgrader",
     "url": "https://dszae.is-a.dev/After_effects_downgrade/",
-    "description": "Free open-source tool to convert and downgrade Adobe After Effects project files (.aep, .aet) and animation presets (.ffx) to older versions.",
+    "description": "Free, open-source tool that converts Adobe After Effects projects (.aep, .aet, .aepx) and animation presets (.ffx) from newer releases such as AE 2026 and 2025 so they open in older ones, back to CC 2018. Runs in the browser; files are not uploaded.",
     "applicationCategory": "MultimediaApplication",
-    "operatingSystem": "All (Web Browser, Windows, macOS, Linux)",
-    "browserRequirements": "Requires JavaScript and modern browser with TypedArray support",
+    "operatingSystem": "Windows, macOS, Linux (web browser)",
+    "browserRequirements": "Requires JavaScript",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -67,42 +67,128 @@
         "https://youtube.com/@dsz.ae",
         "https://linkedin.com/in/dipeshsapkota7"
       ]
+    },
+    "@id": "https://dszae.is-a.dev/After_effects_downgrade/#app",
+    "alternateName": [
+      "AE Downgrader",
+      "AEP Downgrader",
+      "FFX Downgrader"
+    ],
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "softwareVersion": "2.1.0",
+    "dateModified": "2026-12-08",
+    "screenshot": "https://dszae.is-a.dev/After_effects_downgrade/og-image.png",
+    "featureList": [
+      "Downgrade .aep and .aet projects to older After Effects versions",
+      "Downgrade .ffx animation presets (version byte and stream schema)",
+      "Convert .aepx XML projects",
+      "Targets After Effects 2025, 2024, 2023, 2022, 2021, 2020, CC 2019 and CC 2018",
+      "Batch conversion of folders with ZIP download",
+      "Runs locally in the browser; no upload",
+      "Byte-level diff inspector",
+      "Python command-line version for batch use"
+    ],
+    "sameAs": [
+      "https://github.com/Dszae/After_effects_downgrade"
+    ],
+    "isPartOf": {
+      "@type": "WebSite",
+      "@id": "https://dszae.is-a.dev/#website",
+      "url": "https://dszae.is-a.dev/",
+      "name": "Dszae"
     }
   }
   </script>
 
-  <!-- Structured Data: FAQPage -->
+  <!-- Structured Data: FAQPage (same questions as the visible FAQ) -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "How to fix 'This file was created with a newer version of After Effects' error?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Upload your .aep project file or .ffx preset to this After Effects Downgrader, select your installed target version (e.g., AE 2024 or 2023), and click Downgrade. The tool patches the binary RIFX container version byte and XMP metadata without changing composition layers or keyframes."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I downgrade .ffx animation presets to After Effects 2024 or older?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "Yes. This After Effects Downgrader rewrites both the head version byte and the preset schema version (Schema 1), allowing older releases like AE 2024 and 2023 to parse effect streams without dropping parameters."
-        }
-      },
-      {
-        "@type": "Question",
-        "name": "Are my After Effects files uploaded to any server?",
-        "acceptedAnswer": {
-          "@type": "Answer",
-          "text": "No. All conversion is performed 100% locally in your web browser using JavaScript TypedArrays and Web APIs. Your project files and presets never leave your computer."
-        }
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How do I open a newer After Effects project in an older version?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Drop the .aep or .aet file into the converter above, pick the After Effects version you have installed (for example 2024 or 2023) and press Downgrade. The tool rewrites the version byte in the file's RIFX head chunk and the version strings in its XMP metadata, then gives you a copy that your older After Effects will open. Your original file is not changed."
       }
-    ]
-  }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I fix the “newer version of After Effects” error?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "That error appears because After Effects checks the major version stored in the file header before loading anything. If the number is higher than its own, it stops. Downgrading the file sets that number to your version, so the check passes and the project loads."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can After Effects save a project for an older version by itself?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only one major version back. In After Effects use File > Save As > Save a Copy As and pick the previous version (for example a 2025 project saved for 2024). To go back further, such as 2026 to 2022, or to convert .ffx presets, use this tool."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which After Effects versions are supported?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Source files from After Effects 2026 and 2025, and anything newer than your target. Targets: After Effects 2025, 2024, 2023, 2022, 2021 (v18), 2020 (v17), CC 2019 (v16) and CC 2018 (v15). For the fewest problems, target 2024 or 2023."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I downgrade .ffx animation presets?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. For .ffx presets the tool rewrites the version byte and changes the preset stream schema from 5 to 1, which older releases such as After Effects 2024 and 2023 need to read the effect parameters. You can drop a whole folder of presets and download them together as a ZIP."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does a downgraded .ffx preset apply nothing?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Presets that add effects need a layer selected in the timeline first, such as an Adjustment Layer or a Solid. If the preset uses third-party plugins (Sapphire, Deep Glow, Trapcode and so on), those plugins must be installed too."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will my effects, expressions and plugins still work after downgrading?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Anything your older After Effects already supports will load normally. Features that don't exist in that version, such as the Advanced 3D renderer or 3D model layers in versions before 2024, can't be added back by changing the file version. Those layers load blank or show missing-effect warnings. Keep your original file and test one composition first."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are my files uploaded to a server?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The conversion runs in JavaScript inside your browser tab. Your project files and presets are never sent anywhere."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does it work on Mac and Windows?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. It runs in any modern browser on Windows, macOS or Linux, and the downgraded files open in After Effects on either system. There is also a Python command-line version for batch work."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is the After Effects Downgrader free?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. It is free to use and open source under the MIT license. The code is on GitHub at github.com/Dszae/After_effects_downgrade."
+      }
+    }
+  ]
+}
   </script>
 
   <!-- Structured Data: HowTo (AEO Rich Snippet) -->
@@ -134,24 +220,24 @@
 
   <!-- Structured Data: BreadcrumbList -->
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {
-        "@type": "ListItem",
-        "position": 1,
-        "name": "Home",
-        "item": "https://dszae.is-a.dev/After_effects_downgrade/"
-      },
-      {
-        "@type": "ListItem",
-        "position": 2,
-        "name": "Converter Tool",
-        "item": "https://dszae.is-a.dev/After_effects_downgrade/"
-      }
-    ]
-  }
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Dszae projects",
+      "item": "https://dszae.is-a.dev/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "After Effects Downgrader",
+      "item": "https://dszae.is-a.dev/After_effects_downgrade/"
+    }
+  ]
+}
   </script>
 
   <!-- Favicons & App Icons -->
@@ -361,38 +447,92 @@
       <div class="faq-list">
         <details class="faq-row">
           <summary class="faq-summary">
-            <span>How do I downgrade an After Effects (.aep) project?</span>
+            <h3 class="faq-q">How do I open a newer After Effects project in an older version?</h3>
             <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="faq-content">
-            <p>Drop your <code>.aep</code> or <code>.aet</code> file into the converter, choose your target release (such as After Effects 2024 or 2023), and click Downgrade. The tool rewrites the RIFX container version byte and XMP metadata so your project opens without version upgrade prompts.</p>
+            <p>Drop the <code>.aep</code> or <code>.aet</code> file into the converter above, pick the After Effects version you have installed (for example 2024 or 2023) and press Downgrade. The tool rewrites the version byte in the file's RIFX <code>head</code> chunk and the version strings in its XMP metadata, then gives you a copy that your older After Effects will open. Your original file is not changed.</p>
           </div>
         </details>
         <details class="faq-row">
           <summary class="faq-summary">
-            <span>How to fix "This file was created with a newer version of After Effects"?</span>
+            <h3 class="faq-q">How do I fix the “newer version of After Effects” error?</h3>
             <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="faq-content">
-            <p>This dialog occurs when After Effects detects a newer major build byte in the file's binary header chunk. This utility modifies that internal signature, allowing earlier versions to parse and open the composition structure.</p>
+            <p>That error appears because After Effects checks the major version stored in the file header before loading anything. If the number is higher than its own, it stops. Downgrading the file sets that number to your version, so the check passes and the project loads.</p>
           </div>
         </details>
         <details class="faq-row">
           <summary class="faq-summary">
-            <span>Why does a downgraded .ffx preset apply nothing in After Effects?</span>
+            <h3 class="faq-q">Can After Effects save a project for an older version by itself?</h3>
             <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="faq-content">
-            <p>In After Effects, animation presets require an active layer (such as an Adjustment Layer or Solid) selected in your timeline before applying. Additionally, if the preset relies on third-party plugins (like Boris FX Sapphire or Deep Glow), those plugins must be installed on your workstation.</p>
+            <p>Only one major version back. In After Effects use <strong>File &gt; Save As &gt; Save a Copy As</strong> and pick the previous version (for example a 2025 project saved for 2024). To go back further, such as 2026 to 2022, or to convert <code>.ffx</code> presets, use this tool.</p>
           </div>
         </details>
         <details class="faq-row">
           <summary class="faq-summary">
-            <span>Are project files uploaded to any server?</span>
+            <h3 class="faq-q">Which After Effects versions are supported?</h3>
             <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
           </summary>
           <div class="faq-content">
-            <p>No. Conversion is performed entirely within your browser using JavaScript TypedArrays and WebAssembly. Your files, composition data, and assets never leave your local machine.</p>
+            <p>Source files from After Effects 2026 and 2025, and anything newer than your target. Targets: After Effects 2025, 2024, 2023, 2022, 2021 (v18), 2020 (v17), CC 2019 (v16) and CC 2018 (v15). For the fewest problems, target 2024 or 2023.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Can I downgrade .ffx animation presets?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>Yes. For <code>.ffx</code> presets the tool rewrites the version byte and changes the preset stream schema from 5 to 1, which older releases such as After Effects 2024 and 2023 need to read the effect parameters. You can drop a whole folder of presets and download them together as a ZIP.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Why does a downgraded .ffx preset apply nothing?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>Presets that add effects need a layer selected in the timeline first, such as an Adjustment Layer or a Solid. If the preset uses third-party plugins (Sapphire, Deep Glow, Trapcode and so on), those plugins must be installed too.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Will my effects, expressions and plugins still work after downgrading?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>Anything your older After Effects already supports will load normally. Features that don't exist in that version, such as the Advanced 3D renderer or 3D model layers in versions before 2024, can't be added back by changing the file version. Those layers load blank or show missing-effect warnings. Keep your original file and test one composition first.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Are my files uploaded to a server?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>No. The conversion runs in JavaScript inside your browser tab. Your project files and presets are never sent anywhere.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Does it work on Mac and Windows?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>Yes. It runs in any modern browser on Windows, macOS or Linux, and the downgraded files open in After Effects on either system. There is also a Python command-line version for batch work.</p>
+          </div>
+        </details>
+        <details class="faq-row">
+          <summary class="faq-summary">
+            <h3 class="faq-q">Is the After Effects Downgrader free?</h3>
+            <svg class="faq-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </summary>
+          <div class="faq-content">
+            <p>Yes. It is free to use and open source under the MIT license. The code is on GitHub at github.com/Dszae/After_effects_downgrade.</p>
           </div>
         </details>
       </div>
@@ -403,7 +543,7 @@
       <div class="footer-creator">
         <span>Created by <a href="https://www.dipeshsapkota7.com.np/" target="_blank" rel="author me" class="creator-link"><strong>Dipesh Sapkota</strong></a></span>
         <span class="footer-dot">·</span>
-        <span class="footer-note">Client-side WebAssembly & TypedArrays</span>
+        <span class="footer-note">Runs in your browser, no upload</span>
         <span class="footer-dot">&middot;</span>
         <a href="https://dszae.is-a.dev/" class="creator-link">More projects</a>
       </div>

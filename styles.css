@@ -767,6 +767,12 @@ input:checked + .slider:before {
   user-select: none;
   transition: color 0.15s ease;
 }
+/* Questions are h3 for search engines; look like the old plain text */
+.faq-q {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+}
 .faq-summary::-webkit-details-marker {
   display: none;
 }
@@ -1135,5 +1141,14 @@ input:checked + .slider:before {
   }
   .hex-compare {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .site-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  .footer-creator {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
 }
