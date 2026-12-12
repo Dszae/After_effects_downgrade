@@ -1,6 +1,6 @@
 # After Effects Downgrader
 
-<p align="center">
+<p align="center"> 
   <strong>Your After Effects projects. Across versions.</strong><br>
   Convert project (.aep, .aet, .aepx) and animation preset (.ffx) version metadata with precision.
 </p>
