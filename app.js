@@ -18,7 +18,6 @@ const VERSION_INFO = {
 
 // Queue state
 const fileQueue = [];
-let isProcessingAll = false;
 let soundEnabled = false; // off: unexpected beeps are annoying, and there is no toggle
 
 // Sound generator using Web Audio API (subtle, non-intrusive)
