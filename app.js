@@ -18,43 +18,6 @@ const VERSION_INFO = {
 
 // Queue state
 const fileQueue = [];
-let soundEnabled = false; // off: unexpected beeps are annoying, and there is no toggle
-
-// Sound generator using Web Audio API (subtle, non-intrusive)
-const audioCtx = (window.AudioContext || window.webkitAudioContext) ? new (window.AudioContext || window.webkitAudioContext)() : null;
-
-function playAudio(type = 'click') {
-  if (!soundEnabled || !audioCtx) return;
-  try {
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    const now = audioCtx.currentTime;
-
-    if (type === 'click') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(440, now);
-      osc.frequency.exponentialRampToValueAtTime(220, now + 0.03);
-      gain.gain.setValueAtTime(0.04, now);
-      gain.gain.linearRampToValueAtTime(0.001, now + 0.03);
-      osc.start(now);
-      osc.stop(now + 0.03);
-    } else if (type === 'success') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(523.25, now);
-      osc.frequency.setValueAtTime(659.25, now + 0.06);
-      gain.gain.setValueAtTime(0.05, now);
-      gain.gain.linearRampToValueAtTime(0.001, now + 0.14);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    }
-  } catch (e) {
-    console.debug('Audio playback skipped:', e);
-  }
-}
-
 // Bitfield decoder for After Effects AEP Build bytes (bytes 36..40)
 function decodeAEBuildBytes(currBuffer4Bytes) {
   if (!currBuffer4Bytes || currBuffer4Bytes.length < 4) return null;
