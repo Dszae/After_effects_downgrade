@@ -5,13 +5,11 @@ Unit and regression tests for After Effects AEP & FFX Downgrader.
 
 import unittest
 import tempfile
-import os
 from pathlib import Path
 from server import (
     downgrade_file,
     inspect_file,
-    byte_to_year,
-    VERSION_MAP
+    byte_to_year
 )
 
 class TestAfterEffectsDowngrader(unittest.TestCase):
