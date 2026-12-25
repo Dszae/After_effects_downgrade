@@ -91,7 +91,7 @@ async function inspectFile(file) {
     if (text.includes('<?xml') || text.includes('<AfterEffectsProject')) {
       inspection.isValid = true;
       inspection.format = 'AEPX (XML)';
-      const m = text.match(/bva="([0-9\.]+)"/i) || text.match(/app_version="([0-9\.]+)"/i) || text.match(/Adobe After Effects ([0-9]{4})/i);
+      const m = text.match(/bva="([0-9.]+)"/i) || text.match(/app_version="([0-9.]+)"/i) || text.match(/Adobe After Effects ([0-9]{4})/i);
       if (m) {
         inspection.detectedVersion = m[1];
         const yr = parseInt(m[1].split('.')[0]);
@@ -350,8 +350,8 @@ function processDowngrade(item, targetYear, options = {}) {
     const targetVerStr = `${(VERSION_INFO[targetYear] || { major: targetMajor }).major}.0`;
 
     // Replace bva="..."
-    text = text.replace(/bva="[0-9\.]+"/g, () => { count++; return `bva="${targetVerStr}"`; });
-    text = text.replace(/app_version="[0-9\.]+"/g, () => { count++; return `app_version="${targetVerStr}"`; });
+    text = text.replace(/bva="[0-9.]+"/g, () => { count++; return `bva="${targetVerStr}"`; });
+    text = text.replace(/app_version="[0-9.]+"/g, () => { count++; return `app_version="${targetVerStr}"`; });
     for (let y = 2028; y >= 2018; y--) {
       if (y > targetYear) {
         text = text.replaceAll(`Adobe After Effects ${y}`, `Adobe After Effects ${targetYear}`);
