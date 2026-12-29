@@ -157,5 +157,11 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
             path.write_text(f'<AfterEffectsProject bva="{version}">')
             self.assertEqual(inspect_file(path)['detected_year'], year)
 
+    def test_aepx_keeps_undecodable_bytes(self):
+        src, out = self.dir_path / 'p.aepx', self.dir_path / 'out.aepx'
+        src.write_bytes(b'<AfterEffectsProject bva="26.0"><n>caf\xe9 \xe2\x9c\x93</n>')
+        self.assertTrue(downgrade_file(src, 2024, out)[0])
+        self.assertEqual(out.read_bytes(), b'<AfterEffectsProject bva="24.0"><n>caf\xe9 \xe2\x9c\x93</n>')
+
 if __name__ == '__main__':
     unittest.main()

@@ -129,7 +129,7 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
     if ext == '.aepx':
         # Text-based XML Project
         try:
-            text = data.decode('utf-8', errors='replace')
+            text = data.decode('utf-8', errors='surrogateescape')
             # AE 2021 and older are v18 and below, so the year doesn't give the version
             target_major = VERSION_MAP[target_year]['major']
             import re
@@ -138,7 +138,7 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
             if deep_patch:
                 for y in range(2028, target_year, -1):
                     text = text.replace(f"Adobe After Effects {y}", f"Adobe After Effects {target_year}")
-            out_data = text.encode('utf-8')
+            out_data = text.encode('utf-8', errors='surrogateescape')
             orig_str = "XML Project"
         except Exception as e:
             return False, f"Error processing AEPX: {e}"
