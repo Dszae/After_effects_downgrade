@@ -62,8 +62,8 @@ def inspect_file(file_path: Path) -> dict:
         if m:
             info['valid'] = True
             info['detected_version'] = m.group(1)
-            yr = int(m.group(1).split('.')[0])
-            info['detected_year'] = yr > 2000 and yr or (2000 + yr)
+            major = int(m.group(1).split('.')[0])
+            info['detected_year'] = next((y for y, v in VERSION_MAP.items() if v['major'] == major), 2000 + major)
         return info
 
     if len(data) < 32 or data[:4] != b'RIFX':

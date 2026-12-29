@@ -151,5 +151,11 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
                 server.start_server(8000)
         self.assertIn('--port 8001', str(stop.exception.code))
 
+    def test_aepx_year_uses_the_version_table(self):
+        path = self.dir_path / 'old.aepx'
+        for version, year in (('18.4', 2021), ('15.0', 2018), ('24.6', 2024), ('27.0', 2027)):
+            path.write_text(f'<AfterEffectsProject bva="{version}">')
+            self.assertEqual(inspect_file(path)['detected_year'], year)
+
 if __name__ == '__main__':
     unittest.main()
