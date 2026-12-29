@@ -239,7 +239,7 @@ def start_server(port: int = 8000):
             self.send_header('Expires', '0')
             super().end_headers()
 
-    with socketserver.TCPServer(("", port), CustomHandler) as httpd:
+    with socketserver.TCPServer(("127.0.0.1", port), CustomHandler) as httpd:
         url = f"http://localhost:{port}"
         print(f"After Effects Downgrader server running at: {url}")
         print("Press Ctrl+C to stop.")

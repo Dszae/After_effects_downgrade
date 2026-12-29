@@ -5,6 +5,8 @@ Unit and regression tests for After Effects AEP & FFX Downgrader.
 
 import unittest
 import tempfile
+from unittest import mock
+import server
 from pathlib import Path
 from server import (
     downgrade_file,
@@ -137,6 +139,11 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
             out_bytes = out_target.read_bytes()
             self.assertEqual(out_bytes[27], 0x5F)
             self.assertEqual(out_bytes[20:36].hex(), "000000030000005f0000000101020000")
+
+    def test_server_listens_on_localhost_only(self):
+        with mock.patch.object(server.socketserver, 'TCPServer') as tcp, mock.patch.object(server.webbrowser, 'open'):
+            server.start_server(8000)
+        self.assertEqual(tcp.call_args[0][0], ('127.0.0.1', 8000))
 
 if __name__ == '__main__':
     unittest.main()
