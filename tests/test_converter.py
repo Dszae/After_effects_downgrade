@@ -145,5 +145,11 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
             server.start_server(8000)
         self.assertEqual(tcp.call_args[0][0], ('127.0.0.1', 8000))
 
+    def test_busy_port_is_explained(self):
+        with mock.patch.object(server.socketserver, 'TCPServer', side_effect=OSError(98, 'Address already in use')):
+            with self.assertRaises(SystemExit) as stop:
+                server.start_server(8000)
+        self.assertIn('--port 8001', str(stop.exception.code))
+
 if __name__ == '__main__':
     unittest.main()
