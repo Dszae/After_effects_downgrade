@@ -170,5 +170,10 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
         self.assertFalse(downgrade_file(src, 2024, src)[0])
         self.assertEqual(src.read_bytes(), before)
 
+    def test_batch_skips_its_own_output(self):
+        for name in ('intro.ffx', 'intro_AE2024.ffx', 'title_AE2024.aep', 'OLD.AEP', 'notes.txt'):
+            (self.dir_path / name).touch()
+        self.assertEqual({f.name for f in server.batch_files(self.dir_path)}, {'intro.ffx', 'title_AE2024.aep', 'OLD.AEP'})
+
 if __name__ == '__main__':
     unittest.main()

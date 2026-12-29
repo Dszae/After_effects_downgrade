@@ -11,6 +11,7 @@ Features:
 
 import sys
 import os
+import re
 import argparse
 import webbrowser
 import http.server
@@ -57,7 +58,6 @@ def inspect_file(file_path: Path) -> dict:
     if ext == '.aepx':
         info['container'] = 'XML'
         text = data[:4000].decode('utf-8', errors='replace')
-        import re
         m = re.search(r'bva="([0-9\.]+)"', text) or re.search(r'app_version="([0-9\.]+)"', text)
         if m:
             info['valid'] = True
@@ -132,7 +132,6 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
             text = data.decode('utf-8', errors='surrogateescape')
             # AE 2021 and older are v18 and below, so the year doesn't give the version
             target_major = VERSION_MAP[target_year]['major']
-            import re
             text = re.sub(r'bva="[0-9\.]+"', f'bva="{target_major}.0"', text)
             text = re.sub(r'app_version="[0-9\.]+"', f'app_version="{target_major}.0"', text)
             if deep_patch:
@@ -230,6 +229,14 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
     output_path.write_bytes(out_data)
     return True, f"{file_path.name} ({orig_str} -> AE {target_year}) -> {output_path.name}"
 
+def batch_files(folder: Path) -> list[Path]:
+    """After Effects files under folder, without copies made by an earlier batch."""
+    def is_output(f):
+        original = re.sub(r"_AE20\d\d$", "", f.stem)
+        return original != f.stem and f.with_name(original + f.suffix).exists()
+    return sorted(f for f in folder.rglob("*")
+                  if f.suffix.lower() in {".ffx", ".aep", ".aet", ".aepx"} and f.is_file() and not is_output(f))
+
 def start_server(port: int = 8000):
     """Serve the browser application locally."""
     web_dir = Path(__file__).resolve().parent
@@ -285,7 +292,7 @@ def main():
         if not folder.is_dir():
             print(f"Error: Directory not found: {folder}")
             sys.exit(1)
-        files = list(folder.rglob("*.ffx")) + list(folder.rglob("*.aep")) + list(folder.rglob("*.aet")) + list(folder.rglob("*.aepx"))
+        files = batch_files(folder)
         if not files:
             print(f"No compatible After Effects files found in {folder}")
             sys.exit(0)
