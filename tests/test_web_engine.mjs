@@ -51,4 +51,11 @@ for (const [version, year] of [['18.4', 2021], ['15.0', 2018], ['24.6', 2024]]) 
   assert.equal(item.detectedYear, year);
 }
 
+// AEPX: metadata text changes only when the switch is on
+{
+  const src = Buffer.from('<?xml version="1.0"?><AfterEffectsProject bva="26.0">Adobe After Effects 2026');
+  assert.ok((await run('p.aepx', src, 2024)).out.toString().endsWith('Adobe After Effects 2024'));
+  assert.ok((await run('p.aepx', src, 2024, { deepPatch: false })).out.toString().endsWith('Adobe After Effects 2026'));
+}
+
 console.log('web engine: all checks passed');

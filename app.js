@@ -353,8 +353,8 @@ function processDowngrade(item, targetYear, options = {}) {
     // Replace bva="..."
     text = text.replace(/bva="[0-9.]+"/g, () => { count++; return `bva="${targetVerStr}"`; });
     text = text.replace(/app_version="[0-9.]+"/g, () => { count++; return `app_version="${targetVerStr}"`; });
-    for (let y = 2028; y >= 2018; y--) {
-      if (y > targetYear) {
+    if (deepPatch) {
+      for (let y = 2028; y > targetYear; y--) {
         text = text.replaceAll(`Adobe After Effects ${y}`, `Adobe After Effects ${targetYear}`);
       }
     }
