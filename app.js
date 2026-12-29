@@ -95,7 +95,8 @@ async function inspectFile(file) {
       if (m) {
         inspection.detectedVersion = m[1];
         const yr = parseInt(m[1].split('.')[0]);
-        inspection.detectedYear = yr > 2000 ? yr : (2000 + yr);
+        const known = Object.keys(VERSION_INFO).find(y => VERSION_INFO[y].major === yr);
+        inspection.detectedYear = yr > 2000 ? yr : Number(known || 2000 + yr);
       }
     }
     return inspection;

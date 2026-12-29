@@ -45,4 +45,10 @@ const run = async (name, buf, year, opts = {}) => {
   assert.ok(out.toString().includes('bva="18.0"'), out.toString());
 }
 
+// AEPX: v18 is AE 2021 when reading too
+for (const [version, year] of [['18.4', 2021], ['15.0', 2018], ['24.6', 2024]]) {
+  const { item } = await run('p.aepx', Buffer.from(`<?xml version="1.0"?><AfterEffectsProject bva="${version}">`), 2018);
+  assert.equal(item.detectedYear, year);
+}
+
 console.log('web engine: all checks passed');
