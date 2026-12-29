@@ -163,5 +163,12 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
         self.assertTrue(downgrade_file(src, 2024, out)[0])
         self.assertEqual(out.read_bytes(), b'<AfterEffectsProject bva="24.0"><n>caf\xe9 \xe2\x9c\x93</n>')
 
+    def test_original_is_never_overwritten(self):
+        src = self.dir_path / 'p.ffx'
+        src.write_bytes(self.create_dummy_ffx())
+        before = src.read_bytes()
+        self.assertFalse(downgrade_file(src, 2024, src)[0])
+        self.assertEqual(src.read_bytes(), before)
+
 if __name__ == '__main__':
     unittest.main()

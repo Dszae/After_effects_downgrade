@@ -224,6 +224,9 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
         stem = file_path.stem
         output_path = file_path.with_name(f"{stem}_AE{target_year}{ext}")
 
+    if output_path.resolve() == file_path.resolve():
+        return False, "The output path is the original file. Choose another name to keep the original."
+
     output_path.write_bytes(out_data)
     return True, f"{file_path.name} ({orig_str} -> AE {target_year}) -> {output_path.name}"
 
