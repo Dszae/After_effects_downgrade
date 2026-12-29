@@ -16,6 +16,12 @@ const VERSION_INFO = {
   2018: { major: 15, byte: 0x59, label: 'AE CC 2018 (v15.x)' }
 };
 
+// Build names look like "2021, v18.4.6 (Mac)"; the major version decides the year.
+function buildIsForYear(version, year) {
+  const m = version.match(/v(\d+)\./);
+  return !!m && Number(m[1]) === VERSION_INFO[year].major;
+}
+
 // Queue state
 const fileQueue = [];
 // Bitfield decoder for After Effects AEP Build bytes (bytes 36..40)
@@ -95,7 +101,8 @@ async function inspectFile(file) {
       if (m) {
         inspection.detectedVersion = m[1];
         const yr = parseInt(m[1].split('.')[0]);
-        inspection.detectedYear = yr > 2000 ? yr : (2000 + yr);
+        const known = Object.keys(VERSION_INFO).find(y => VERSION_INFO[y].major === yr);
+        inspection.detectedYear = yr > 2000 ? yr : Number(known || 2000 + yr);
       }
     }
     return inspection;
@@ -352,8 +359,8 @@ function processDowngrade(item, targetYear, options = {}) {
     // Replace bva="..."
     text = text.replace(/bva="[0-9.]+"/g, () => { count++; return `bva="${targetVerStr}"`; });
     text = text.replace(/app_version="[0-9.]+"/g, () => { count++; return `app_version="${targetVerStr}"`; });
-    for (let y = 2028; y >= 2018; y--) {
-      if (y > targetYear) {
+    if (deepPatch) {
+      for (let y = 2028; y > targetYear; y--) {
         text = text.replaceAll(`Adobe After Effects ${y}`, `Adobe After Effects ${targetYear}`);
       }
     }
@@ -426,7 +433,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const os = osFilter.value;
     buildSelect.innerHTML = '<option value="">Automatic (recommended)</option>';
     AE_BUILDS.filter(b => {
-      const matchYear = b.version.startsWith(year.toString()) || b.version.includes(`v${year - 2000}.`);
+      const matchYear = buildIsForYear(b.version, year);
       const matchOS = os === 'all' || b.version.toLowerCase().includes(os.toLowerCase());
       return matchYear && matchOS;
     }).forEach(b => {

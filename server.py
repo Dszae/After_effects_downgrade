@@ -11,6 +11,7 @@ Features:
 
 import sys
 import os
+import re
 import argparse
 import webbrowser
 import http.server
@@ -57,13 +58,12 @@ def inspect_file(file_path: Path) -> dict:
     if ext == '.aepx':
         info['container'] = 'XML'
         text = data[:4000].decode('utf-8', errors='replace')
-        import re
         m = re.search(r'bva="([0-9\.]+)"', text) or re.search(r'app_version="([0-9\.]+)"', text)
         if m:
             info['valid'] = True
             info['detected_version'] = m.group(1)
-            yr = int(m.group(1).split('.')[0])
-            info['detected_year'] = yr > 2000 and yr or (2000 + yr)
+            major = int(m.group(1).split('.')[0])
+            info['detected_year'] = next((y for y, v in VERSION_MAP.items() if v['major'] == major), 2000 + major)
         return info
 
     if len(data) < 32 or data[:4] != b'RIFX':
@@ -129,16 +129,15 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
     if ext == '.aepx':
         # Text-based XML Project
         try:
-            text = data.decode('utf-8', errors='replace')
+            text = data.decode('utf-8', errors='surrogateescape')
             # AE 2021 and older are v18 and below, so the year doesn't give the version
             target_major = VERSION_MAP[target_year]['major']
-            import re
             text = re.sub(r'bva="[0-9\.]+"', f'bva="{target_major}.0"', text)
             text = re.sub(r'app_version="[0-9\.]+"', f'app_version="{target_major}.0"', text)
             if deep_patch:
                 for y in range(2028, target_year, -1):
                     text = text.replace(f"Adobe After Effects {y}", f"Adobe After Effects {target_year}")
-            out_data = text.encode('utf-8')
+            out_data = text.encode('utf-8', errors='surrogateescape')
             orig_str = "XML Project"
         except Exception as e:
             return False, f"Error processing AEPX: {e}"
@@ -224,8 +223,19 @@ def downgrade_file(file_path: Path, target_year: int = 2024, output_path: Path =
         stem = file_path.stem
         output_path = file_path.with_name(f"{stem}_AE{target_year}{ext}")
 
+    if output_path.resolve() == file_path.resolve():
+        return False, "The output path is the original file. Choose another name to keep the original."
+
     output_path.write_bytes(out_data)
     return True, f"{file_path.name} ({orig_str} -> AE {target_year}) -> {output_path.name}"
+
+def batch_files(folder: Path) -> list[Path]:
+    """After Effects files under folder, without copies made by an earlier batch."""
+    def is_output(f):
+        original = re.sub(r"_AE20\d\d$", "", f.stem)
+        return original != f.stem and f.with_name(original + f.suffix).exists()
+    return sorted(f for f in folder.rglob("*")
+                  if f.suffix.lower() in {".ffx", ".aep", ".aet", ".aepx"} and f.is_file() and not is_output(f))
 
 def start_server(port: int = 8000):
     """Serve the browser application locally."""
@@ -239,7 +249,11 @@ def start_server(port: int = 8000):
             self.send_header('Expires', '0')
             super().end_headers()
 
-    with socketserver.TCPServer(("", port), CustomHandler) as httpd:
+    try:
+        httpd = socketserver.TCPServer(("127.0.0.1", port), CustomHandler)
+    except OSError as e:
+        sys.exit(f"Could not use port {port} ({e.strerror}). Try another one, for example: --port {port + 1}")
+    with httpd:
         url = f"http://localhost:{port}"
         print(f"After Effects Downgrader server running at: {url}")
         print("Press Ctrl+C to stop.")
@@ -278,7 +292,7 @@ def main():
         if not folder.is_dir():
             print(f"Error: Directory not found: {folder}")
             sys.exit(1)
-        files = list(folder.rglob("*.ffx")) + list(folder.rglob("*.aep")) + list(folder.rglob("*.aet")) + list(folder.rglob("*.aepx"))
+        files = batch_files(folder)
         if not files:
             print(f"No compatible After Effects files found in {folder}")
             sys.exit(0)

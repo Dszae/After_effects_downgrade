@@ -6,7 +6,7 @@ import assert from 'assert/strict';
 const root = new URL('..', import.meta.url);
 const ctx = { window: {}, document: { addEventListener() {} }, console, TextDecoder, TextEncoder, DataView, Uint8Array, Array, String, Set, parseInt, Math, Error };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(new URL('app.js', root), 'utf8') + ';this.inspectFile=inspectFile;this.processDowngrade=processDowngrade;', ctx);
+vm.runInContext(fs.readFileSync(new URL('app.js', root), 'utf8') + ';this.inspectFile=inspectFile;this.processDowngrade=processDowngrade;this.buildIsForYear=buildIsForYear;', ctx);
 
 const asFile = (name, buf) => ({ name, size: buf.length, arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length) });
 const run = async (name, buf, year, opts = {}) => {
@@ -43,6 +43,29 @@ const run = async (name, buf, year, opts = {}) => {
   const src = Buffer.from('<?xml version="1.0"?><AfterEffectsProject bva="24.0">x</AfterEffectsProject>');
   const { out } = await run('p.aepx', src, 2021);
   assert.ok(out.toString().includes('bva="18.0"'), out.toString());
+}
+
+// AEPX: v18 is AE 2021 when reading too
+for (const [version, year] of [['18.4', 2021], ['15.0', 2018], ['24.6', 2024]]) {
+  const { item } = await run('p.aepx', Buffer.from(`<?xml version="1.0"?><AfterEffectsProject bva="${version}">`), 2018);
+  assert.equal(item.detectedYear, year);
+}
+
+// AEPX: metadata text changes only when the switch is on
+{
+  const src = Buffer.from('<?xml version="1.0"?><AfterEffectsProject bva="26.0">Adobe After Effects 2026');
+  assert.ok((await run('p.aepx', src, 2024)).out.toString().endsWith('Adobe After Effects 2024'));
+  assert.ok((await run('p.aepx', src, 2024, { deepPatch: false })).out.toString().endsWith('Adobe After Effects 2026'));
+}
+
+// Each year offers builds of its own major version, not v(year - 2000)
+{
+  const builds = vm.runInNewContext(fs.readFileSync(new URL('builds-data.js', root), 'utf8') + ';AE_BUILDS');
+  assert.ok(ctx.buildIsForYear('2021, v18.4.6 (Mac)', 2021) && !ctx.buildIsForYear('2021, v18.4.6 (Mac)', 2018));
+  for (let year = 2018; year <= 2026; year++) {
+    const labels = builds.filter(b => ctx.buildIsForYear(b.version, year)).map(b => b.version);
+    assert.ok(labels.length && labels.every(l => l.startsWith(`${year}, `) || l.startsWith(`CC ${year}, `)), `builds offered for ${year}: ${labels}`);
+  }
 }
 
 console.log('web engine: all checks passed');

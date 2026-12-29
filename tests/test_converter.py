@@ -5,6 +5,8 @@ Unit and regression tests for After Effects AEP & FFX Downgrader.
 
 import unittest
 import tempfile
+from unittest import mock
+import server
 from pathlib import Path
 from server import (
     downgrade_file,
@@ -137,6 +139,41 @@ class TestAfterEffectsDowngrader(unittest.TestCase):
             out_bytes = out_target.read_bytes()
             self.assertEqual(out_bytes[27], 0x5F)
             self.assertEqual(out_bytes[20:36].hex(), "000000030000005f0000000101020000")
+
+    def test_server_listens_on_localhost_only(self):
+        with mock.patch.object(server.socketserver, 'TCPServer') as tcp, mock.patch.object(server.webbrowser, 'open'):
+            server.start_server(8000)
+        self.assertEqual(tcp.call_args[0][0], ('127.0.0.1', 8000))
+
+    def test_busy_port_is_explained(self):
+        with mock.patch.object(server.socketserver, 'TCPServer', side_effect=OSError(98, 'Address already in use')):
+            with self.assertRaises(SystemExit) as stop:
+                server.start_server(8000)
+        self.assertIn('--port 8001', str(stop.exception.code))
+
+    def test_aepx_year_uses_the_version_table(self):
+        path = self.dir_path / 'old.aepx'
+        for version, year in (('18.4', 2021), ('15.0', 2018), ('24.6', 2024), ('27.0', 2027)):
+            path.write_text(f'<AfterEffectsProject bva="{version}">')
+            self.assertEqual(inspect_file(path)['detected_year'], year)
+
+    def test_aepx_keeps_undecodable_bytes(self):
+        src, out = self.dir_path / 'p.aepx', self.dir_path / 'out.aepx'
+        src.write_bytes(b'<AfterEffectsProject bva="26.0"><n>caf\xe9 \xe2\x9c\x93</n>')
+        self.assertTrue(downgrade_file(src, 2024, out)[0])
+        self.assertEqual(out.read_bytes(), b'<AfterEffectsProject bva="24.0"><n>caf\xe9 \xe2\x9c\x93</n>')
+
+    def test_original_is_never_overwritten(self):
+        src = self.dir_path / 'p.ffx'
+        src.write_bytes(self.create_dummy_ffx())
+        before = src.read_bytes()
+        self.assertFalse(downgrade_file(src, 2024, src)[0])
+        self.assertEqual(src.read_bytes(), before)
+
+    def test_batch_skips_its_own_output(self):
+        for name in ('intro.ffx', 'intro_AE2024.ffx', 'title_AE2024.aep', 'OLD.AEP', 'notes.txt'):
+            (self.dir_path / name).touch()
+        self.assertEqual({f.name for f in server.batch_files(self.dir_path)}, {'intro.ffx', 'title_AE2024.aep', 'OLD.AEP'})
 
 if __name__ == '__main__':
     unittest.main()
